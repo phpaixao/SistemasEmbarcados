@@ -1,0 +1,23 @@
+# Cache do Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Ambientes virtuais
+.venv/
+venv/
+env/
+
+# Configuracoes locais do VS Code
+.vscode/
+
+# Variaveis de ambiente
+.env
+
+# Arquivos temporarios do Windows
+Thumbs.db
+Desktop.ini
+
+# Arquivos de log
+*.log
