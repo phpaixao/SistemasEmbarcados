@@ -1,18 +1,34 @@
-"""Dados de teste (valores ficticios do plano). Formato: (distancia, comprimento, classe, adc)."""
+"""Dados simulados para teste da interface do ESP32."""
+
 import random
 
+REFERENCIAL = 40.0
+
+# Formato:
+# (d1, d2, comprimento, classe, adc, estado_ir)
+
 OBJETOS = {
-    "Borracha": (35.0, 5.0, "Pequeno", 245),
-    "Caneta": (25.0, 15.0, "Medio", 780),
-    "Caderno": (12.0, 28.0, "Grande", 430),
-    "Sem objeto": (40.0, 0.0, "Sem objeto", 0),
+    "Borracha": (36.0, 40.0, 4.0, "Pequeno", 950, "DETECTOU"),
+    "Caneta": (32.0, 40.0, 8.0, "Medio", 2400, "DETECTOU"),
+    "Caderno": (25.0, 26.0, 15.0, "Grande", 2800, "DETECTOU"),
+    "Sem objeto": (40.0, 40.0, 0.0, "Sem objeto", 120, "livre"),
 }
 
 
 def gerar(nome, ruido=False):
-    """Devolve uma leitura simulada; com ruido=True varia levemente os valores."""
-    d, l, classe, ir = OBJETOS[nome]
+    d1, d2, comp, classe, ir, estado_ir = OBJETOS[nome]
+
     if ruido and classe != "Sem objeto":
-        d += random.uniform(-0.3, 0.3)
-        l = 40.0 - d
-    return round(d, 2), round(l, 2), classe, ir
+        d1 += random.uniform(-0.3, 0.3)
+        d2 += random.uniform(-0.3, 0.3)
+
+        comp = max(0, REFERENCIAL - min(d1, d2))
+
+    return (
+        round(d1, 2),
+        round(d2, 2),
+        round(comp, 2),
+        classe,
+        ir,
+        estado_ir
+    )

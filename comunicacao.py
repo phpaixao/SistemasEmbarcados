@@ -8,32 +8,33 @@ CLASSES = {"Pequeno", "Medio", "Grande", "Sem objeto"}
 # Formato atual do firmware:
 # "Distancia: 35.00 cm | Comprimento: 5.00 cm | Classe: Pequeno | IR: 245"
 _RE_ROTULOS = re.compile(
-    r"Distancia:\s*(-?[\d.]+)\s*cm\s*\|\s*Comprimento:\s*(-?[\d.]+)\s*cm\s*\|"
-    r"\s*Classe:\s*(.+?)\s*\|\s*IR:\s*(\d+)\s*$"
+    r"S1:\s*(---|[\d.]+\s*cm)\s*\|\s*"
+    r"S2:\s*(---|[\d.]+\s*cm)\s*\|\s*"
+    r"IR:\s*(DETECTOU|livre)\s*\((\d+)\)\s*\|\s*"
+    r"Comprimento:\s*([\d.]+)\s*cm\s*\|\s*"
+    r"Classe:\s*(.+?)\s*$"
 )
 
 
 def interpretar(linha):
-    """Retorna (dist, comp, classe, adc) ou None para 'Sem eco'.
-    Aceita CSV ('35.00,5.00,Pequeno,245') e o texto com rotulos do firmware atual.
-    Levanta ValueError se a linha for invalida."""
     linha = linha.strip()
-    if linha == "Sem eco":
+    if linha.endswith("Medicao invalida"):
         return None
-    m = _RE_ROTULOS.match(linha)
-    if m:
-        d, l, classe, ir = m.groups()
-    else:
-        partes = linha.split(",")
-        if len(partes) != 4:
-            raise ValueError(f"Linha invalida: {linha!r}")
-        d, l, classe, ir = (p.strip() for p in partes)
-    d, l, ir = float(d), float(l), int(ir)
+    m = _RE_ROTULOS.fullmatch(linha)
+    if not m:
+        raise ValueError(f"Linha invalida: {linha!r}")
+    
+    d1, d2, estado_ir, ir, comp, classe = m.groups()
+    d1 = -1.0 if d1 == "---" else float(d1.replace("cm", "").strip())
+    d2 = -1.0 if d2 == "---" else float(d2.replace("cm", "").strip())
+    comp = float(comp)
+    ir = int(ir)
+
     if classe not in CLASSES:
         raise ValueError(f"Classe desconhecida: {classe!r}")
-    if not 0 <= ir <= 1023:
-        raise ValueError(f"ADC fora da faixa (0-1023): {ir}")
-    return d, l, classe, ir
+    if not 0 <= ir <= 4095:
+        raise ValueError(f"ADC fora da faixa (0-4095): {ir}")
+    return d1, d2, comp, classe, ir, estado_ir
 
 
 def listar_portas():
@@ -51,7 +52,7 @@ class LeitorSerial:
     def aberta(self):
         return self.conexao is not None and self.conexao.is_open
 
-    def abrir(self, porta, baud=9600):
+    def abrir(self, porta, baud=115200):
         self.fechar()
         self.conexao = serial.Serial(porta, baud, timeout=0)  # SerialException em caso de falha
         self._buffer = b""

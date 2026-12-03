@@ -19,7 +19,7 @@ class App:
     def __init__(self, root):
         self.root = root
         root.title("Classificador de objetos - Interface")
-        root.minsize(760, 560)
+        root.minsize(950, 620)
         self.leitor = comunicacao.LeitorSerial()
         self.modo = tk.StringVar(value="simulado")
         self.auto_sim = tk.BooleanVar(value=False)
@@ -63,18 +63,42 @@ class App:
         ttk.Label(f, text="Modo simulado:").grid(row=1, column=0, columnspan=2, sticky="e")
         self._troca_modo()
 
+    
+
     def _montar_indicadores(self):
         f = ttk.LabelFrame(self.root, text="Leitura atual")
         f.pack(fill="x", padx=8, pady=6)
+
         for c in range(3):
             f.columnconfigure(c, weight=1)
-        self.v_dist = self._indicador(f, "Distancia (cm)", 0, 0)
-        self.v_comp = self._indicador(f, "Comprimento (cm)", 0, 1)
-        self.v_ir = self._indicador(f, "Infravermelho (ADC 0-1023)", 0, 2)
-        self.lb_classe = tk.Label(f, text="---", font=("Segoe UI", 32, "bold"), fg="white", bg="#757575", pady=8)
-        self.lb_classe.grid(row=1, column=0, columnspan=3, sticky="we", padx=6, pady=6)
+
+        self.v_dist1 = self._indicador(f, "Sensor 1 (cm)", 0, 0)
+        self.v_dist2 = self._indicador(f, "Sensor 2 (cm)", 0, 1)
+        self.v_comp = self._indicador(f, "Comprimento (cm)", 0, 2)
+
+        self.v_ir = self._indicador(f, "IR (ADC 0-4095)", 1, 0)
+        self.v_estado_ir = self._indicador(f, "IR Digital", 1, 1)
+
+        self.lb_classe = tk.Label(
+            f,
+            text="---",
+            font=("Segoe UI", 32, "bold"),
+            fg="white",
+            bg="#757575",
+            pady=8
+        )
+
+        self.lb_classe.grid(
+            row=2, column=0, columnspan=3,
+            sticky="we", padx=6, pady=6
+        )
+
         self.lb_status = tk.Label(f, anchor="w")
-        self.lb_status.grid(row=2, column=0, columnspan=3, sticky="we", padx=6)
+
+        self.lb_status.grid(
+            row=3, column=0, columnspan=3,
+            sticky="we", padx=6
+        )
 
     def _indicador(self, pai, titulo, r, c):
         fr = ttk.Frame(pai)
@@ -87,8 +111,15 @@ class App:
     def _montar_historico(self):
         f = ttk.LabelFrame(self.root, text="Historico")
         f.pack(fill="both", expand=True, padx=8, pady=6)
-        cols = ("hora", "dist", "comp", "classe", "adc")
-        titulos = ("Horario", "Distancia (cm)", "Comprimento (cm)", "Classe", "ADC")
+        cols = (
+        "hora", "dist1", "dist2", "comp",
+        "classe", "adc", "estado_ir"
+        )
+
+        titulos = (
+            "Horario", "S1 (cm)", "S2 (cm)",
+            "Comprimento (cm)", "Classe", "ADC", "IR Digital"
+        )
         self.tabela = ttk.Treeview(f, columns=cols, show="headings", height=8)
         for c, t in zip(cols, titulos):
             self.tabela.heading(c, text=t)
@@ -103,14 +134,35 @@ class App:
         ttk.Button(f, text="Exportar CSV", command=self.exportar).grid(row=1, column=2, padx=4, pady=4)
 
     # ---------- Funcao unica de atualizacao (simulado e serial) ----------
-    def atualizar_leitura(self, dist, comp, classe, adc):
-        self.v_dist.set(f"{dist:.2f}")
+    def atualizar_leitura(self, d1, d2, comp, classe, adc, estado_ir):
+        dist1 = f"{d1:.2f}" if d1 >= 0 else "---"
+        dist2 = f"{d2:.2f}" if d2 >= 0 else "---"
+
+        self.v_dist1.set(dist1)
+        self.v_dist2.set(dist2)
         self.v_comp.set(f"{comp:.2f}")
         self.v_ir.set(str(adc))
-        self.lb_classe.config(text=classe, bg=COR_CLASSE.get(classe, "#757575"))
+        self.v_estado_ir.set(estado_ir)
+
+        self.lb_classe.config(
+            text=classe,
+            bg=COR_CLASSE.get(classe, "#757575")
+        )
         hora = datetime.now().strftime("%H:%M:%S")
-        self.tabela.insert("", 0, values=(hora, f"{dist:.2f}", f"{comp:.2f}", classe, adc))
+        self.tabela.insert(
+            "", 0,
+            values=(
+                hora,
+                dist1,
+                dist2,
+                f"{comp:.2f}",
+                classe,
+                adc,
+                estado_ir
+            )
+        )
         filhos = self.tabela.get_children()
+
         if len(filhos) > MAX_HISTORICO:
             self.tabela.delete(filhos[-1])
 
@@ -160,7 +212,7 @@ class App:
         self.lb_conexao.config(text=f"Conectado {porta}", fg="#2e7d32")
         self.bt_conectar.config(state="disabled")
         self.bt_desconectar.config(state="normal")
-        self._set_status("Conectado. Aguardando dados (o Uno pode reiniciar)...", "gray")
+        self._set_status("Conectado. Aguardando dados do ESP32...", "gray")
 
     def desconectar(self, silencioso=False):
         self.leitor.fechar()
@@ -215,7 +267,15 @@ class App:
             # ';' e BOM para abrir direto no Excel em portugues
             with open(caminho, "w", newline="", encoding="utf-8-sig") as f:
                 w = csv.writer(f, delimiter=";")
-                w.writerow(["horario", "distancia_cm", "comprimento_cm", "classe", "adc"])
+                w.writerow([
+                    "horario",
+                    "distancia_s1_cm",
+                    "distancia_s2_cm",
+                    "comprimento_cm",
+                    "classe",
+                    "adc",
+                    "estado_ir"
+                ])
                 w.writerows(linhas)
             self._set_status(f"Exportado: {caminho}", "#2e7d32")
         except OSError as e:
