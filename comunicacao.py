@@ -1,40 +1,32 @@
-"""Serial e interpretacao das linhas enviadas pelo Arduino."""
+"""Serial e interpretacao das linhas enviadas pelo ESP32."""
 import re
 import serial
 from serial.tools import list_ports
 
 CLASSES = {"Pequeno", "Medio", "Grande", "Sem objeto"}
-
-# Formato atual do firmware:
-# "Distancia: 35.00 cm | Comprimento: 5.00 cm | Classe: Pequeno | IR: 245"
+_DIST = r"(---|[0-9]+(?:\.[0-9]+)?\s*cm)"
 _RE_ROTULOS = re.compile(
-    r"S1:\s*(---|[\d.]+\s*cm)\s*\|\s*"
-    r"S2:\s*(---|[\d.]+\s*cm)\s*\|\s*"
-    r"IR:\s*(DETECTOU|livre)\s*\((\d+)\)\s*\|\s*"
-    r"Comprimento:\s*([\d.]+)\s*cm\s*\|\s*"
-    r"Classe:\s*(.+?)\s*$"
+    rf"S1:\s*{_DIST}\s*\|\s*S2:\s*{_DIST}\s*\|\s*"
+    r"Comprimento:\s*([0-9]+(?:\.[0-9]+)?)\s*cm\s*\|\s*Classe:\s*(.+?)\s*$"
 )
 
 
 def interpretar(linha):
+    """Retorna (d1, d2, comp, classe), ou None se ambos falharem."""
     linha = linha.strip()
-    if linha.endswith("Medicao invalida"):
+    if re.fullmatch(r"S1:\s*---\s*\|\s*S2:\s*---\s*\|\s*Medicao invalida", linha):
         return None
     m = _RE_ROTULOS.fullmatch(linha)
     if not m:
         raise ValueError(f"Linha invalida: {linha!r}")
-    
-    d1, d2, estado_ir, ir, comp, classe = m.groups()
+    d1, d2, comp, classe = m.groups()
     d1 = -1.0 if d1 == "---" else float(d1.replace("cm", "").strip())
     d2 = -1.0 if d2 == "---" else float(d2.replace("cm", "").strip())
-    comp = float(comp)
-    ir = int(ir)
-
+    if d1 < 0 and d2 < 0:
+        raise ValueError("Ambos os sensores sem eco")
     if classe not in CLASSES:
         raise ValueError(f"Classe desconhecida: {classe!r}")
-    if not 0 <= ir <= 4095:
-        raise ValueError(f"ADC fora da faixa (0-4095): {ir}")
-    return d1, d2, comp, classe, ir, estado_ir
+    return d1, d2, float(comp), classe
 
 
 def listar_portas():
