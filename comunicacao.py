@@ -46,7 +46,15 @@ class LeitorSerial:
 
     def abrir(self, porta, baud=115200):
         self.fechar()
-        self.conexao = serial.Serial(porta, baud, timeout=0)  # SerialException em caso de falha
+        # DTR/RTS desligados antes de abrir: no ESP32-S3 (USB nativa) esses sinais
+        # controlam reset e modo de gravacao, e a interface nao deve mexer neles.
+        self.conexao = serial.Serial()
+        self.conexao.port = porta
+        self.conexao.baudrate = baud
+        self.conexao.timeout = 0
+        self.conexao.dtr = False
+        self.conexao.rts = False
+        self.conexao.open()  # SerialException em caso de falha
         self._buffer = b""
 
     def fechar(self):
