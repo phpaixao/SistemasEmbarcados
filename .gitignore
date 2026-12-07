@@ -21,3 +21,16 @@ Desktop.ini
 
 # Arquivos de log
 *.log
+
+# Documentos da entrega (relatorio e slides), mantidos fora do repositorio
+docs/
+*.docx
+*.pptx
+*.pdf
+~$*
+
+# Saidas de compilacao do Arduino
+build/
+
+# Historicos exportados pela interface
+*.csv
